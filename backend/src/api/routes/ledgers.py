@@ -2125,6 +2125,25 @@ def _gstr1_period_error(from_date: date, to_date: date) -> str | None:
     )
 
 
+def _active_credit_note_numbers_by_invoice(db: Session, invoice_ids: list[int]) -> dict[int, list[str]]:
+    """Numbers of the active credit notes against each invoice (`CN-<id>` when unnumbered)."""
+    if not invoice_ids:
+        return {}
+    rows = (
+        db.query(CreditNoteItem.invoice_id, CreditNote.id, CreditNote.credit_note_number)
+        .join(CreditNote, CreditNote.id == CreditNoteItem.credit_note_id)
+        .filter(CreditNoteItem.invoice_id.in_(invoice_ids))
+        .filter(CreditNote.status == "active")
+        .distinct()
+        .order_by(CreditNote.id)
+        .all()
+    )
+    numbers: dict[int, list[str]] = {}
+    for invoice_id, note_id, number in rows:
+        numbers.setdefault(invoice_id, []).append(number or f"CN-{note_id}")
+    return numbers
+
+
 def _gstr1_credit_notes(
     db: Session, from_date: date, to_date: date, company_id: int | None, *, status: str = "active",
     include_expired: bool = False,
@@ -2945,6 +2964,9 @@ def gstr1_validate(
     seen_numbers: dict[str, list[int]] = {}
     company_gstin = active_company.gst if active_company else None
     company_pos = _derive_place_of_supply(company_gstin)
+    # A bill with an active credit note cannot be saved again (#1670), so the
+    # missing-HSN rows carry the note numbers. One lookup for the whole period.
+    credit_notes_by_invoice = _active_credit_note_numbers_by_invoice(db, [inv.id for inv in invoices])
 
     # Not about any one document, so it has no number to show against it.
     company_error = _company_gstin_error(company_gstin)
@@ -3008,6 +3030,7 @@ def gstr1_validate(
                     product_id=item.product_id if is_missing_hsn else None,
                     item_name=product_name if is_missing_hsn else None,
                     code="missing_hsn" if is_missing_hsn else None,
+                    credit_note_numbers=(credit_notes_by_invoice.get(inv.id) or None) if is_missing_hsn else None,
                 ))
 
             off_list = _hsn_off_gst_list(item.hsn_sac)
@@ -3060,7 +3083,12 @@ def gstr1_validate(
                 invoice_number=cn_num, field="Section 34 deadline", message=message, severity="warning",
             ))
         for field, message in _note_filing_errors(cn, invoices_by_id, company_pos):
-            errors.append(Gstr1ValidationError(invoice_number=cn_num, field=field, message=message, severity="error"))
+            # The same missing HSN as on the bill, seen on the note's line (#1670).
+            is_missing_hsn = field.startswith("HSN (item #") and message.startswith("Missing HSN")
+            errors.append(Gstr1ValidationError(
+                invoice_number=cn_num, field=field, message=message, severity="error",
+                code="credit_note_missing_hsn" if is_missing_hsn else None,
+            ))
         if not _is_zero_value_note(cn) and not deadline_warnings:
             for item in cn.items:
                 off_list = _hsn_off_gst_list(_note_item_hsn(item))
