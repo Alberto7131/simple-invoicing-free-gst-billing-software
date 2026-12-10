@@ -656,3 +656,27 @@ def test_purchase_side_message_never_suggests_a_prefix_already_in_use(
 
     assert response.status_code == 400
     assert response.json()["detail"] == PURCHASE_SIDE_MESSAGE.format(example=example)
+
+
+def test_list_reports_the_counter_the_next_bill_will_really_get(client, db_session):
+    from src.models.invoice import Invoice
+
+    _seed_company(db_session, 1, "Company A")
+    fy = FinancialYear(
+        company_id=1, label="2026-27", start_date=date(2026, 4, 1),
+        end_date=date(2027, 3, 31), is_active=True,
+    )
+    db_session.add(fy)
+    db_session.commit()
+    series = _seed_series(db_session, 1, 1, financial_year_id=fy.id)
+    series.include_year = False
+    db_session.commit()
+    for n in ("INV-001", "INV-002", "INV-003"):
+        db_session.add(Invoice(invoice_number=n, company_id=1, total_amount=0, created_by=1))
+    db_session.commit()
+
+    response = client.get("/api/invoice-series/")
+    assert response.status_code == 200, response.text
+    item = response.json()[0]
+    assert item["next_sequence"] == 1
+    assert item["next_free_sequence"] == 4

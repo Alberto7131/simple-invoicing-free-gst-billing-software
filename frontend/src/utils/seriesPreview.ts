@@ -75,3 +75,12 @@ export function gstr1SeriesFormatError(
   if (!/^[A-Za-z0-9]/.test(longest)) return 'GSTR-1 numbers must start with a letter or digit.';
   return null;
 }
+
+/**
+ * The counter the next bill really gets. The API moves it past numbers already used
+ * in this format (a new year that restarts at 1 with "Include year" off, #1687);
+ * the stored counter alone would preview a number that is never issued.
+ */
+export function effectiveNextSequence(series: Pick<InvoiceSeries, 'next_sequence' | 'next_free_sequence'>): number {
+  return series.next_free_sequence ?? series.next_sequence;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { InvoiceSeries, InvoiceSeriesUpdate } from '../types/api';
-import { buildSeriesPreview, clampNextSequenceInput, gstr1SeriesFormatError, parseNextSequenceInput } from './seriesPreview';
+import { buildSeriesPreview, clampNextSequenceInput, effectiveNextSequence, gstr1SeriesFormatError, parseNextSequenceInput } from './seriesPreview';
 
 const format: Required<InvoiceSeriesUpdate> = {
   prefix: 'INV', suffix: '', include_year: true, year_format: 'YYYY',
@@ -147,5 +147,24 @@ describe('parseNextSequenceInput', () => {
     expect(parseNextSequenceInput('2.5')).toBeNull();
     expect(parseNextSequenceInput('1e3')).toBeNull();
     expect(parseNextSequenceInput('abc')).toBeNull();
+  });
+});
+
+describe('preview shows the API next number (#1687)', () => {
+  const noYear = { ...format, include_year: false };
+
+  test('stored counter 1 with three old bills previews INV-004, the number that will be issued', () => {
+    const row = { next_sequence: 1, next_free_sequence: 4 };
+    expect(buildSeriesPreview(noYear, effectiveNextSequence(row), null, now)).toBe('INV-004');
+  });
+
+  test('past 1000 old bills it previews INV-1006, never a timestamp', () => {
+    const row = { next_sequence: 1, next_free_sequence: 1006 };
+    expect(buildSeriesPreview(noYear, effectiveNextSequence(row), null, now)).toBe('INV-1006');
+  });
+
+  test('falls back to the stored counter when the API sends no next number', () => {
+    expect(effectiveNextSequence({ next_sequence: 7 })).toBe(7);
+    expect(effectiveNextSequence({ next_sequence: 7, next_free_sequence: null })).toBe(7);
   });
 });

@@ -19,7 +19,7 @@ import { clearSetupDraft, companyFocusField, companyFormCurrency, isCompanyConfi
 import { createSubmitGuard, isConnectionOrServerError, SAVE_FAILED_MESSAGE } from '../utils/saveFeedback';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { isCurrencyChange } from '../utils/currencyChange';
-import { buildSeriesPreview, clampNextSequenceInput, gstr1SeriesFormatError, MAX_NEXT_SEQUENCE, parseNextSequenceInput } from '../utils/seriesPreview';
+import { buildSeriesPreview, clampNextSequenceInput, effectiveNextSequence, gstr1SeriesFormatError, MAX_NEXT_SEQUENCE, parseNextSequenceInput } from '../utils/seriesPreview';
 import { purchaseTdsSetting } from '../utils/tds';
 import { companyIdentityErrors, firstIdentityErrorField, type CompanyIdentityErrors } from '../utils/companyFieldErrors';
 import { GSTIN_LENGTH, gstinError, normalizeGstinInput } from '../utils/gstin';
@@ -456,7 +456,10 @@ function InvoiceSeriesCard({ sectionRef, savedGstin }: { sectionRef?: React.RefO
         const initial: Record<number, SeriesRowState> = {};
         const initialText: Record<number, string> = {};
         for (const s of res.data) {
-          initialText[s.id] = String(s.next_sequence);
+          // Show the number the next bill really gets, not the stored counter,
+          // which can sit behind numbers an earlier year already used (#1687).
+          const nextSequence = effectiveNextSequence(s);
+          initialText[s.id] = String(nextSequence);
           initial[s.id] = {
             prefix: s.prefix,
             suffix: s.suffix,
@@ -464,7 +467,7 @@ function InvoiceSeriesCard({ sectionRef, savedGstin }: { sectionRef?: React.RefO
             year_format: s.year_format,
             separator: s.separator,
             pad_digits: s.pad_digits,
-            next_sequence: s.next_sequence,
+            next_sequence: nextSequence,
           };
         }
         setDrafts(initial);
@@ -507,7 +510,9 @@ function InvoiceSeriesCard({ sectionRef, savedGstin }: { sectionRef?: React.RefO
     try {
       const res = await api.put<InvoiceSeries>(`/invoice-series/${s.id}`, draft);
       setSeriesList((prev) => prev.map((x) => (x.id === s.id ? res.data : x)));
-      setNextSequenceText((prev) => ({ ...prev, [s.id]: String(res.data.next_sequence) }));
+      const savedNext = effectiveNextSequence(res.data);
+      setNextSequenceText((prev) => ({ ...prev, [s.id]: String(savedNext) }));
+      setDrafts((prev) => ({ ...prev, [s.id]: { ...prev[s.id], next_sequence: savedNext } }));
       setRowSuccess((prev) => ({ ...prev, [s.id]: 'Saved' }));
       setTimeout(() => setRowSuccess((prev) => ({ ...prev, [s.id]: '' })), 2500);
     } catch (err) {
