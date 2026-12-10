@@ -399,6 +399,14 @@ export default function InvoicesPage() {
      The composer scrolls to its first problem itself: serials count too. */
   const fieldErrors = useFormFieldErrors({ revealFirst: false });
   const composerFormRef = useRef<HTMLFormElement>(null);
+  const stockShortageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!stockShortage) return;
+    stockShortageRef.current?.scrollIntoView({
+      block: 'center',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }, [stockShortage]);
   const counterparty = counterpartyFor(voucherType);
   const [error, setError] = useState('');
   /* Adding stock from the "not enough stock" notice is the answer to that error,
@@ -3341,7 +3349,7 @@ export default function InvoicesPage() {
             ) : null}
 
             {stockShortage ? (
-              <div className="form-error stock-shortage" role="alert" data-testid="stock-shortage">
+              <div ref={stockShortageRef} className="form-error stock-shortage" role="alert" data-testid="stock-shortage">
                 <p style={{ margin: 0 }}>
                   Only {stockShortage.available} of {stockShortage.productName} in stock, and this invoice needs {stockShortage.required}.
                   Add the missing stock and your invoice stays as you filled it in.

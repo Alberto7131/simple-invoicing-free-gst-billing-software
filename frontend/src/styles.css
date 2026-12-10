@@ -11067,12 +11067,14 @@ a.ledger-chip:focus-visible {
 .composer-submit__reason { flex: 1 1 100%; order: -1; margin: 0; cursor: pointer; }
 /* A field a save stopped at is scrolled to with its label clear of the sticky header. */
 .invoice-composer-page :is(input, select, textarea):invalid { scroll-margin-block: 96px 16px; }
+.invoice-composer-page .stock-shortage { scroll-margin-block: 96px 16px; }
 .serial-line__stock-action { min-height: 44px; }
 
 @media (max-width: 767px) {
   .invoice-composer-page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .invoice-composer-page:has(.composer-submit__reason) { padding-bottom: calc(200px + env(safe-area-inset-bottom)); }
   .invoice-composer-page .serial-line { scroll-margin-block: 24px 180px; }
+  .invoice-composer-page .stock-shortage { scroll-margin-block: 80px 180px; }
   /* On a phone, clear of the fixed bar as well. */
   .invoice-composer-page :is(input, select, textarea):invalid { scroll-margin-block: 80px 200px; }
   .serial-line__stock-action { width: 100%; }
