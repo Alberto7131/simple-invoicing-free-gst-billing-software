@@ -400,12 +400,20 @@ export default function InvoicesPage() {
   const fieldErrors = useFormFieldErrors({ revealFirst: false });
   const composerFormRef = useRef<HTMLFormElement>(null);
   const stockShortageRef = useRef<HTMLDivElement>(null);
+  const stockShortageButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!stockShortage) return;
-    stockShortageRef.current?.scrollIntoView({
-      block: 'center',
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
+    const timer = window.setTimeout(() => {
+      stockShortageRef.current?.scrollIntoView({
+        block: 'center',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+      stockShortageButtonRef.current?.focus({
+        preventScroll: true,
+        focusVisible: true,
+      } as FocusOptions);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [stockShortage]);
   const counterparty = counterpartyFor(voucherType);
   const [error, setError] = useState('');
@@ -2422,8 +2430,13 @@ export default function InvoicesPage() {
         setConversionOutOfDate(true);
       }
       /* Keep the form as it is; the notice beside the button offers the fix. */
-      setStockShortage(readStockShortage(err));
-      setError(getApiErrorMessage(err, editingInvoiceId ? 'Unable to update invoice' : 'Unable to create invoice'));
+      const shortage = readStockShortage(err);
+      setStockShortage(shortage);
+      setError(
+        shortage
+          ? `Not enough stock for ${shortage.productName}. Add stock below and your bill stays as it is.`
+          : getApiErrorMessage(err, editingInvoiceId ? 'Unable to update invoice' : 'Unable to create invoice'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -3351,13 +3364,16 @@ export default function InvoicesPage() {
             {stockShortage ? (
               <div ref={stockShortageRef} className="form-error stock-shortage" role="alert" data-testid="stock-shortage">
                 <p style={{ margin: 0 }}>
-                  Only {stockShortage.available} of {stockShortage.productName} in stock, and this invoice needs {stockShortage.required}.
-                  Add the missing stock and your invoice stays as you filled it in.
-                  If you don&apos;t keep count of stock for this item, edit it in Products &amp; Stock and turn off stock counting instead.
+                  Only {stockShortage.available} {stockShortage.productName} in stock. This bill needs {stockShortage.required}.
+                </p>
+                <p style={{ margin: 0 }}>
+                  Your bill stays as you filled it in. Add the stock, then tap {editingInvoiceId ? 'Update invoice' : 'Create invoice'} again.
                 </p>
                 <button
+                  ref={stockShortageButtonRef}
                   type="button"
                   className="button button--secondary"
+                  style={{ minHeight: '44px' }}
                   data-tour="add-stock"
                   onClick={() => {
                     setError('');
@@ -3367,6 +3383,9 @@ export default function InvoicesPage() {
                   <Boxes size={15} aria-hidden="true" />
                   Add stock for {stockShortage.productName}
                 </button>
+                <p className="muted" style={{ margin: 0, fontSize: '0.82rem' }}>
+                  Don&apos;t count stock for this item? Turn off &quot;Maintain inventory&quot; in Products &amp; Stock.
+                </p>
               </div>
             ) : null}
 

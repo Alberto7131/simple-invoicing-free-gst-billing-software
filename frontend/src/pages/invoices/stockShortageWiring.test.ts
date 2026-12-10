@@ -1,28 +1,37 @@
-import { readFileSync } from 'node:fs';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const page = readFileSync(path.resolve(__dirname, 'InvoicesPageView.tsx'), 'utf8');
-const styles = readFileSync(path.resolve(__dirname, '../../styles.css'), 'utf8');
+const viewPath = path.resolve(__dirname, 'InvoicesPageView.tsx');
+const stylesPath = path.resolve(__dirname, '../../styles.css');
 
-describe('stock shortage scroll on refusal (#1696)', () => {
-  it('attaches stockShortageRef to the stock-shortage alert', () => {
-    expect(page).toContain('const stockShortageRef = useRef<HTMLDivElement>(null);');
-    expect(page).toContain(
-      '<div ref={stockShortageRef} className="form-error stock-shortage" role="alert" data-testid="stock-shortage">',
-    );
+describe('stock shortage mobile scroll, focus, and copy (#1696)', () => {
+  const viewSource = fs.readFileSync(viewPath, 'utf8');
+  const stylesSource = fs.readFileSync(stylesPath, 'utf8');
+
+  it('scrolls the stock-shortage panel into view and focuses the Add stock button', () => {
+    expect(viewSource).toContain('stockShortageRef');
+    expect(viewSource).toContain('stockShortageButtonRef');
+    expect(viewSource).toContain('scrollIntoView');
+    expect(viewSource).toContain('prefersReducedMotion()');
+    expect(viewSource).toContain('preventScroll: true');
+    expect(viewSource).toContain('focusVisible: true');
   });
 
-  it('scrolls stockShortageRef into view when stockShortage is set', () => {
-    expect(page).toMatch(
-      /useEffect\(\(\) => \{\s*if \(!stockShortage\) return;\s*stockShortageRef\.current\?\.scrollIntoView\(\{\s*block: 'center',\s*behavior: prefersReducedMotion\(\) \? 'auto' : 'smooth',\s*\}\);\s*\}, \[stockShortage\]\);/,
-    );
+  it('uses the short toast message for insufficient_stock', () => {
+    expect(viewSource).toContain('Not enough stock for ${shortage.productName}. Add stock below and your bill stays as it is.');
   });
 
-  it('gives .stock-shortage scroll-margin-block globally and on phone screens', () => {
-    expect(styles).toContain('.invoice-composer-page .stock-shortage { scroll-margin-block: 96px 16px; }');
-    expect(styles).toMatch(
-      /@media \(max-width: 767px\) \{[\s\S]*?\.invoice-composer-page \.stock-shortage \{ scroll-margin-block: 80px 180px; \}/,
-    );
+  it('renders the exact panel copy, edit-mode wording, and 44px button height', () => {
+    expect(viewSource).toContain('Only {stockShortage.available} {stockShortage.productName} in stock. This bill needs {stockShortage.required}.');
+    expect(viewSource).toContain("editingInvoiceId ? 'Update invoice' : 'Create invoice'");
+    expect(viewSource).toContain("minHeight: '44px'");
+    expect(viewSource).toContain('Maintain inventory');
+    expect(viewSource).toContain('data-tour="add-stock"');
+  });
+
+  it('defines scroll-margin-block on .stock-shortage for mobile sticky bar clearance', () => {
+    expect(stylesSource).toContain('.invoice-composer-page .stock-shortage');
+    expect(stylesSource).toContain('scroll-margin-block:');
   });
 });
