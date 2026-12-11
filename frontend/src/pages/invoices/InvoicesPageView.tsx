@@ -3383,7 +3383,7 @@ export default function InvoicesPage() {
                   <Boxes size={15} aria-hidden="true" />
                   Add stock for {stockShortage.productName}
                 </button>
-                <p className="muted" style={{ margin: 0, fontSize: '0.82rem' }}>
+                <p className="muted-text" style={{ margin: 0, fontSize: '0.82rem' }}>
                   Don&apos;t count stock for this item? Turn off &quot;Maintain inventory&quot; in Products &amp; Stock.
                 </p>
               </div>

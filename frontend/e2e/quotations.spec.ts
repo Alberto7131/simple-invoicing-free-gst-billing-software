@@ -504,7 +504,7 @@ test.describe('Quotations and the books', () => {
     await page.locator('tr', { hasText: short.quotation_number }).getByRole('button', { name: 'Convert to invoice' }).click();
     await expect(page.getByTestId('quotation-conversion-banner').locator('[data-warning="stock_shortfall"]')).toBeVisible();
     await page.click('button:has-text("Create invoice")');
-    await expect(page.locator('.toast--error')).toContainText('Insufficient inventory');
+    await expect(page.locator('.toast--error')).toContainText('Not enough stock for');
 
     // A serial-tracked product with no serials on the conversion is refused by the server too.
     const stamp = uniqueSku();
